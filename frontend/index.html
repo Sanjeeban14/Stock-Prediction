@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Stock Prediction Dashboard</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}">
+</head>
+<body>
+
+<h2>Stock Price Prediction Dashboard</h2>
+
+<div class="container">
+  <div class="left">
+
+    <p>Last 15 closing prices:</p>
+    <div id="inputs"></div>
+    <button onclick="predict()">Predict Next</button>
+
+    <h3>Linear Regression — Actual vs Predicted</h3>
+    <canvas id="lrChart"></canvas>
+
+    <h3>LSTM — Actual vs Predicted</h3>
+    <canvas id="lstmChart"></canvas>
+
+  </div>
+
+  <div class="right">
+    <h3>Model Comparison</h3>
+    <table>
+      <tr>
+        <th>Metric</th>
+        <th>Linear Regression</th>
+        <th>LSTM</th>
+      </tr>
+      <tr>
+        <td>MSE</td>
+        <td id="lr_mse"></td>
+        <td id="lstm_mse"></td>
+      </tr>
+      <tr>
+        <td>RMSE</td>
+        <td id="lr_rmse"></td>
+        <td id="lstm_rmse"></td>
+      </tr>
+      <tr>
+        <td>MAE</td>
+        <td id="lr_mae"></td>
+        <td id="lstm_mae"></td>
+      </tr>
+    </table>
+  </div>
+</div>
+
+<script>
+/*Flask-injected data*/
+const recentValues = {{ recent_values | safe }};
+const recentDates  = {{ recent_dates  | safe }};
+const lrMetrics    = {{ lr_metrics    | safe }};
+const lstmMetrics  = {{ lstm_metrics  | safe }};
+
+/*Preload input boxes*/
+const inputDiv = document.getElementById('inputs');
+inputDiv.innerHTML = "";
+
+recentValues.forEach((val, i) => {
+  const input = document.createElement('input');
+  input.type = 'number';
+  input.id = 'price' + i;
+  input.value = Number(val).toFixed(2);
+  inputDiv.appendChild(input);
+});
+
+/*Fill metrics table*/
+if (document.getElementById('lr_mse')) {
+  document.getElementById('lr_mse').innerText  = lrMetrics.MSE.toFixed(2);
+  document.getElementById('lr_rmse').innerText = lrMetrics.RMSE.toFixed(2);
+  document.getElementById('lr_mae').innerText  = lrMetrics.MAE.toFixed(2);
+
+  document.getElementById('lstm_mse').innerText  = lstmMetrics.MSE.toFixed(2);
+  document.getElementById('lstm_rmse').innerText = lstmMetrics.RMSE.toFixed(2);
+  document.getElementById('lstm_mae').innerText  = lstmMetrics.MAE.toFixed(2);
+}
+
+/*Safe label alignment*/
+const lrLen   = lrMetrics.actual.length;
+const lstmLen = lstmMetrics.actual.length;
+
+const lrLabels   = recentDates.slice(-lrLen);
+const lstmLabels = recentDates.slice(-lstmLen);
+
+/*Charts*/
+const lrCtx = document.getElementById('lrChart')?.getContext('2d');
+if (lrCtx) {
+  new Chart(lrCtx, {
+    type: 'line',
+    data: {
+      labels: lrLabels,
+      datasets: [
+        { label: 'Actual', data: lrMetrics.actual, borderWidth: 2 },
+        { label: 'Predicted', data: lrMetrics.predicted, borderWidth: 2 }
+      ]
+    }
+  });
+}
+
+const lstmCtx = document.getElementById('lstmChart')?.getContext('2d');
+if (lstmCtx) {
+  new Chart(lstmCtx, {
+    type: 'line',
+    data: {
+      labels: lstmLabels,
+      datasets: [
+        { label: 'Actual', data: lstmMetrics.actual, borderWidth: 2 },
+        { label: 'Predicted', data: lstmMetrics.predicted, borderWidth: 2 }
+      ]
+    }
+  });
+}
+
+/*Predict Next (FIXED)*/
+async function predict(){
+  try {
+    const data = [];
+    for (let i = 0; i < 15; i++) {
+      const el = document.getElementById('price' + i);
+      const val = parseFloat(el.value);
+      if (isNaN(val)) {
+        alert("Please fill all 15 values.");
+        return;
+      }
+      data.push(val);
+    }
+
+    // Linear Regression
+    const lrRes = await fetch('/predict/lr', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({ data: data })
+    });
+    const lrData = await lrRes.json();
+
+    // LSTM
+    const lstmRes = await fetch('/predict/lstm', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({ data: data })
+    });
+    const lstmData = await lstmRes.json();
+
+    alert(
+      "Next Day Prediction:\n\n" +
+      "Linear Regression: " + lrData.prediction.toFixed(2) + "\n" +
+      "LSTM: " + lstmData.prediction.toFixed(2)
+    );
+
+  } catch (err) {
+    console.error("Prediction error:", err);
+    alert("Prediction failed. Check console.");
+  }
+}
+</script>
+
+
+</body>
+</html>

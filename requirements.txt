@@ -1,0 +1,14 @@
+flask
+numpy
+pandas
+scikit-learn
+yfinance
+joblib
+torch
+matplotlib
+flask-cors
+scipy
+notebook
+seaborn
+ipython
+ipykernel

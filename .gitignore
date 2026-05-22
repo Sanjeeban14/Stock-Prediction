@@ -1,0 +1,36 @@
+venv/
+__pycache__/
+*.py[cod]
+env/
+.env
+.vscode/
+.idea/
+.DS_Store
+.pytest_cache/
+.mypy_cache/
+# Python artifacts
+*.pyc
+
+# Jupyter
+.ipynb_checkpoints/
+
+# Data and models (local/generated)
+data/scaled_data.npy
+data/scaler.pkl
+*.npy
+*.pkl
+*.pth
+*.pt
+data/stock_data.csv
+
+# Distribution/build
+build/
+dist/
+*.egg-info/
+
+# Logs
+*.log
+
+# Windows
+Thumbs.db
+ehthumbs.db
